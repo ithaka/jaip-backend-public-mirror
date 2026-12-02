@@ -28,7 +28,14 @@ ENV NODE_ENV=production
 # Pick up patched OS packages (e.g. openssl) and npm's own bundled deps
 # (e.g. pacote, tar) that aren't pinned via yarn.lock.
 RUN apk update && apk upgrade --no-cache \
-&& apk add --no-cache 'musl>=1.2.6-r3' 'musl-utils>=1.2.6-r3' \
+&& apk add --no-cache --upgrade \
+	'musl>=1.2.6-r3' \
+	'musl-utils>=1.2.6-r3' \
+	'busybox>=1.37.0-r32' \
+	'busybox-binsh>=1.37.0-r32' \
+	'ssl_client>=1.37.0-r32' \
+	'libcrypto3>=3.5.10-r0' \
+	'libssl3>=3.5.10-r0' \
 && rm -rf /var/cache/apk/* /root/.npm \
 && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
