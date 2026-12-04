@@ -29,7 +29,10 @@ import {
 } from "../../../tests/fixtures/users/fixtures.js";
 import { processed_search_response } from "../../../tests/fixtures/search/fixtures.js";
 import axios from "axios";
-import { status_options } from "../../../database/prisma/client.js";
+import {
+  jstor_types,
+  status_options,
+} from "../../../database/prisma/client.js";
 import { DBEntity } from "../../../types/database.js";
 import { MediaRecord } from "../../../types/media_record.js";
 import { STATUS_OPTIONS } from "../../../consts/index.js";
@@ -40,6 +43,81 @@ afterEach(() => {
 });
 
 const search_route = `${route_settings.options.prefix}${get_route(route_schemas.search)}`;
+test.each([
+  ["compsci-discipline", "sciencetechstudies-discipline", true],
+  ["history-discipline", "history-discipline", true],
+  ["compsci-discipline", "womensstudies-discipline", false],
+])(
+  "matches discipline approvals for %s against %s: %s",
+  async (discipline, approved_discipline, should_match) => {
+    const user = structuredClone(basic_facility) as DBEntity;
+    user.entities.groups_entities?.forEach(({ groups }) => {
+      if (groups) groups.global_approvals = null;
+    });
+    discover_mock.mockResolvedValue(["this text doesn't matter", null]);
+    axios.post = vi
+      .fn()
+      .mockResolvedValueOnce(axios_session_data_with_email)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: {
+          ...search3_results,
+          total: 1,
+          results: [
+            {
+              ...search3_results.results[0],
+              additional_fields: {
+                ...search3_results.results[0].additional_fields,
+                disc_str: [discipline],
+              },
+            },
+          ],
+        },
+      });
+    db_mock.get_first_user.mockResolvedValueOnce(user);
+    db_mock.get_all_tokens.mockResolvedValueOnce([tokens, null]);
+    db_mock.get_bulk_statuses.mockResolvedValueOnce([
+      [
+        {
+          ...bulk_statuses[0],
+          jstor_item_type: jstor_types.discipline,
+          jstor_item_id: approved_discipline,
+          status: status_options.Approved,
+        },
+      ],
+      null,
+    ]);
+    db_mock.get_statuses.mockResolvedValueOnce([[], null]);
+    db_mock.get_restricted_items.mockResolvedValueOnce([[], null]);
+
+    const res = await app.inject({
+      method: "POST",
+      url: search_route,
+      payload: search_request_valid,
+    });
+
+    expect(res.statusCode).toEqual(200);
+    const status = res.json().docs[0].mediaReviewStatuses["1"];
+    if (should_match) {
+      expect(db_mock.get_bulk_statuses).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            jstor_item_id: {
+              in: expect.arrayContaining([discipline, approved_discipline]),
+            },
+          }),
+        }),
+      );
+      expect(status).toMatchObject({
+        status: status_options.Approved,
+        statusLabel: `${status_options.Approved} by Discipline`,
+      });
+    } else {
+      expect(status).toBeUndefined();
+    }
+  },
+);
+
 test.each(
   [false, true].flatMap((is_admin) =>
     [false, true].flatMap((has_bulk_approval) =>

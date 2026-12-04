@@ -3,6 +3,7 @@ import { LogPayload } from "../../event_handler/index.js";
 import { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { StatusParams } from "../../types/routes.js";
 import { FEATURES, SEARCH3, STATUS_OPTIONS } from "../../consts/index.js";
+import { PSEUDO_CHILD_TO_PARENT_DISCIPLINES } from "../../consts/disciplines/index.js";
 import {
   Search3Document,
   Search3Request,
@@ -22,6 +23,7 @@ import {
   get_status_keys,
   get_tokens,
   get_user_statuses,
+  modify_filters,
 } from "./helpers.js";
 import { map_document } from "../queries/search.js";
 import { History, MediaRecord } from "../../types/media_record.js";
@@ -244,6 +246,8 @@ export const search_handler =
         log_payload.is_url_search_string = true;
       }
 
+      const modified_filters = modify_filters(filters);
+
       const page_mark = btoa(`pageMark=${pageNo}`);
       const search3_request: Search3Request = {
         query: query_string,
@@ -269,7 +273,7 @@ export const search_handler =
           }
         }
       }
-      search3_request.filter_queries.push(...filters);
+      search3_request.filter_queries.push(...modified_filters);
       if (facets.length) {
         search3_request.ms_facet_fields = facets.map((facet) => {
           return {
@@ -411,10 +415,16 @@ export const search_handler =
                 doc.additional_fields.headid?.includes(
                   curr.jstor_item_id ?? "",
                 );
+              // Match direct approvals or approvals for a pseudo child's mapped parent.
+              // A missing approval discipline ID must not match an unmapped child.
               const is_discipline_match =
                 curr.jstor_item_type === jstor_types.discipline &&
-                doc.additional_fields.disc_str?.includes(
-                  curr.jstor_item_id ?? "",
+                Boolean(curr.jstor_item_id) &&
+                doc.additional_fields.disc_str?.some(
+                  (discipline: string) =>
+                    discipline === curr.jstor_item_id ||
+                    PSEUDO_CHILD_TO_PARENT_DISCIPLINES[discipline] ===
+                      curr.jstor_item_id,
                 );
 
               if (is_journal_match || is_discipline_match) {

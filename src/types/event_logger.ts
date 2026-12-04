@@ -66,6 +66,7 @@ export interface CompleteLogPayload {
   filters: string[];
   facets: string[];
   fields: string[];
+  request_body: FastifyRequest["body"];
   search_request: SearchRequest | StatusSearchRequest;
   search3_request: Search3Request;
   entitlement_mapping: EntitlementMap;

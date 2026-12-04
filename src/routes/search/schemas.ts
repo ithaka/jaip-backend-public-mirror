@@ -25,7 +25,13 @@ export const route_schemas = {
         filters: {
           type: "array",
           items: {
-            type: "string",
+            anyOf: [
+              { type: "string" },
+              {
+                type: "array",
+                items: { type: "string" },
+              },
+            ],
           },
         },
         facets: {
@@ -92,7 +98,13 @@ export const route_schemas = {
         filters: {
           type: "array",
           items: {
-            type: "string",
+            anyOf: [
+              { type: "string" },
+              {
+                type: "array",
+                items: { type: "string" },
+              },
+            ],
           },
         },
         facets: {

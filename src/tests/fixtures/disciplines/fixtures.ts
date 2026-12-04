@@ -1,4 +1,4 @@
-import { PSEUDO_DISCIPLINES } from "../../../consts/index.js";
+import { PSEUDO_DISCIPLINES } from "../../../consts/disciplines/index.js";
 
 export const disciplines_response = [
   {

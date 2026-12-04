@@ -7,11 +7,8 @@ import {
   Snippet,
 } from "../../types/search.js";
 import { ensure_error } from "../../utils/index.js";
-import {
-  PSEUDO_DISCIPLINE_CODES,
-  SEARCH3,
-  SEARCH_SNIPPET_SERVICE,
-} from "../../consts/index.js";
+import { SEARCH3, SEARCH_SNIPPET_SERVICE } from "../../consts/index.js";
+import { PSEUDO_DISCIPLINE_CODES } from "../../consts/disciplines/index.js";
 import { JAIPDatabase } from "../../database/index.js";
 import {
   globally_restricted_items,
@@ -19,6 +16,11 @@ import {
   status_options,
 } from "../../database/prisma/client.js";
 import { validate as is_uuid } from "uuid";
+import {
+  MODIFIED_PARENT_DISCIPLINES,
+  PSEUDO_CHILD_TO_PARENT_DISCIPLINES,
+  PSEUDO_PARENT_DISCIPLINES,
+} from "../../consts/disciplines/index.js";
 
 // Detects whether query_string is a URL of the form `/pdf/:iid` with the same
 // origin as request_origin. Otherwise returns null.
@@ -268,13 +270,18 @@ export const get_bulk_statuses = async (
   groups: number[],
 ): Promise<[Status[], Error | null]> => {
   try {
+    // Include parent approvals for both search results and document authorization.
+    const parent_disc_codes = arr.flatMap((id) => {
+      const parent = PSEUDO_CHILD_TO_PARENT_DISCIPLINES[id];
+      return parent ? [parent] : [];
+    });
     const [results, error] = await db.get_bulk_statuses({
       where: {
         jstor_item_type: {
           in: [jstor_types.discipline, jstor_types.headid],
         },
         jstor_item_id: {
-          in: arr,
+          in: [...new Set([...arr, ...parent_disc_codes])],
         },
         group_id: {
           in: groups,
@@ -453,4 +460,69 @@ export const get_status_keys = (search_result: AxiosResponse) => {
   const disc_and_journal_ids = [...disc_codes, ...headids];
 
   return { docs, dois, disc_and_journal_ids, ids, total };
+};
+
+/**
+ * The discipline filter comes as a string in the format `disciplines:"discipline1"` or `disciplines:("discipline1" OR "discipline2")`.
+ * This function helps locate the discipline filter within the array of filters.
+ *
+ * @param filters The array of filter strings to search within.
+ * @returns The index of the discipline filter in the filters array, or -1 if not found.
+ */
+export const get_discipline_filter_index = (filters: string[]) => {
+  return filters.findIndex((filter) => filter.startsWith("disciplines:"));
+};
+
+/**
+ * Converts a discipline filter string into an array of discipline strings.
+ *
+ * @param filter The discipline filter string.
+ * @returns An array of discipline strings extracted from the filter.
+ */
+export const get_discipline_filter_array = (filter: string) => {
+  // Remove the prefix and surrounding parentheses if present, then match all quoted disciplines.
+  return Array.from(
+    filter.slice("disciplines:".length).matchAll(/"([^"]+)"/g),
+    (match) => match[1],
+  );
+};
+
+/**
+ * Retrieves the discipline filter as an array of discipline strings, or an empty array if not present.
+ *
+ * @param filters The array of filter strings.
+ * @param index The index of the discipline filter in the filters array.
+ * @returns An array of discipline strings extracted from the filter at the given index, or an empty array if not found.
+ */
+export const get_discipline_filter = (filters: string[], index: number) => {
+  return index > -1 ? get_discipline_filter_array(filters[index]) : [];
+};
+
+/**
+ * Modifies the discipline filters within the array of filter strings.
+ * It expands any pseudo parent to include their hidden child disciplines.
+ *
+ * @param filters The array of filter strings to modify.
+ * @returns The modified array of filter strings with updated discipline filters.
+ */
+export const modify_filters = (filters: string[]) => {
+  const index = get_discipline_filter_index(filters);
+  const filtered_disciplines = get_discipline_filter(filters, index);
+
+  filtered_disciplines
+    .filter(
+      (discipline): discipline is keyof typeof MODIFIED_PARENT_DISCIPLINES =>
+        PSEUDO_PARENT_DISCIPLINES.includes(discipline),
+    )
+    .forEach((discipline) => {
+      filtered_disciplines.push(...MODIFIED_PARENT_DISCIPLINES[discipline]);
+    });
+
+  if (index > -1) {
+    filters[index] =
+      filtered_disciplines.length > 1
+        ? `disciplines:(${filtered_disciplines.map((disc) => `"${disc}"`).join(" OR ")})`
+        : `disciplines:"${filtered_disciplines[0]}"`;
+  }
+  return filters;
 };

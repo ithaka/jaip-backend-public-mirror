@@ -1,5 +1,9 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { PSEUDO_DISCIPLINES, SEARCH_SERVICE } from "../../consts/index.js";
+import { TITLE_LIST_SERVICE } from "../../consts/index.js";
+import {
+  PSEUDO_CHILD_DISCIPLINES,
+  PSEUDO_DISCIPLINES,
+} from "../../consts/disciplines/index.js";
 import axios from "axios";
 import { ensure_error } from "../../utils/index.js";
 import { LogPayload } from "../../event_handler/index.js";
@@ -27,12 +31,16 @@ export const disciplines_handler =
       },
     );
     try {
-      const [host, search_error] = await fastify.discover(SEARCH_SERVICE.name);
+      const [host, search_error] = await fastify.discover(
+        TITLE_LIST_SERVICE.name,
+      );
       if (search_error) {
         throw search_error;
       }
 
-      const url = code ? `${host}disciplines/${code}` : `${host}disciplines/`;
+      const url = code
+        ? `${host}${TITLE_LIST_SERVICE.path}${code}`
+        : `${host}${TITLE_LIST_SERVICE.path}`;
       fastify.log.info(`Checking disciplines/journals URL: ${url}`);
       const response = await axios.get(url);
 
@@ -48,8 +56,14 @@ export const disciplines_handler =
       }
 
       const disciplines: Discipline[] = is_discipline_search
-        ? response.data.filter((item: Discipline) => !item.parent)
+        ? response.data.filter((item: Discipline) => {
+            // Excludes disciplines that are parents or hidden child disciplines
+            return (
+              !item.parent && !PSEUDO_CHILD_DISCIPLINES.includes(item.code)
+            );
+          })
         : [];
+
       const journals: Journal[] = is_discipline_search ? [] : response.data;
       if (is_discipline_search) {
         disciplines.push(...PSEUDO_DISCIPLINES);

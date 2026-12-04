@@ -9,9 +9,11 @@ import {
 import {
   ALE_QUERY_SERVICE,
   CEDAR_DELIVERY_SERVICE,
+} from "../../consts/index.js";
+import {
   PSEUDO_DISCIPLINE_CODES,
   UNLISTED_PSEUDO_DISCIPLINES,
-} from "../../consts/index.js";
+} from "../../consts/disciplines/index.js";
 import axios from "axios";
 import { status_options } from "../../database/prisma/client.js";
 import { ensure_error } from "../../utils/index.js";

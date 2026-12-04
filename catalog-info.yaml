@@ -44,7 +44,7 @@ spec:
   dependsOn:
     - component:session-service
     - component:search3
-    - component:search-service
+    - component:titlelist-service
     - component:search-snippet-service
     - resource:ale-query-service
     - component:cedar-delivery-service
