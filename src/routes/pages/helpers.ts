@@ -29,6 +29,24 @@ const get_page_index = (i: string, min: number, max: number): number => {
   return pi;
 };
 
+const CONTENT_TYPES_BY_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+};
+
+// WebKit trusts the content-type header, so it must match the file served:
+// the whole PDF when there's no page number, otherwise a page image.
+export const get_content_type = (url: string, is_page: boolean): string => {
+  const extension = url.split("?")[0].split(".").pop()?.toLowerCase() || "";
+  return (
+    CONTENT_TYPES_BY_EXTENSION[extension] ||
+    (is_page ? "image/jpeg" : "application/pdf")
+  );
+};
+
 export const get_page_url = (
   cedar: CedarItemView[],
   page_index: string,

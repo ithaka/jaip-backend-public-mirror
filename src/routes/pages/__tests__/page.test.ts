@@ -116,6 +116,10 @@ test.each(
     const is_forbidden = is_restricted || status === status_options.Denied;
     expect(res.statusCode).toEqual(is_forbidden ? 403 : 200);
     expect(res.payload).toEqual(is_forbidden ? "" : mock_image_response.data);
+    if (!is_forbidden)
+      expect(res.headers["content-type"]).toBe(
+        route === page_route ? "image/gif" : "application/pdf",
+      );
     expect(db_mock.get_restricted_items).toHaveBeenCalledExactlyOnceWith({
       where: {
         jstor_item_id: doi,

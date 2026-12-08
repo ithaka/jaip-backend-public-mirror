@@ -4,6 +4,7 @@ import { LogPayload } from "../../event_handler/index.js";
 import { ensure_error, user_has_feature } from "../../utils/index.js";
 import {
   get_and_extract_metadata,
+  get_content_type,
   get_entitlement_map,
   get_is_forbidden,
   get_md_from_cedar,
@@ -117,7 +118,7 @@ export const page_handler =
       // Set the accept-ranges header to indicate support for byte-range requests.
       reply.header("accept-ranges", metadata?.accept_ranges || "bytes");
       attach_abortable_stream(request, stream);
-      await reply.type("application/pdf").send(stream);
+      await reply.type(get_content_type(url, !!page)).send(stream);
 
       fastify.log.info(`Getting entitlement map for ${iid}`);
       const entitlement_map = await get_entitlement_map(
