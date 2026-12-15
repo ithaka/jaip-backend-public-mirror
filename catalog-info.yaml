@@ -82,7 +82,7 @@ metadata:
   description: Stores the data for the test environment of the JAIP application
   environment: test
   links:
-    - url: ./cloudformation/rds.test.yaml
+    - url: https://github.com/ithaka/jaip-backend/blob/main/aws/rds.test.yaml
       title: RDS CloudFormation Template for the Test Database Cluster
 spec:
   type: database
@@ -97,7 +97,7 @@ metadata:
   description: Stores the data for the production environment of the JAIP application
   environment: prod
   links:
-    - url: ./cloudformation/rds.prod.yaml
+    - url: https://github.com/ithaka/jaip-backend/blob/main/aws/rds.prod.yaml
       title: RDS CloudFormation Template for the Production Database Cluster
 spec:
   type: database
